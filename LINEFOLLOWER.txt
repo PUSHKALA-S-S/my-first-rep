@@ -1,0 +1,80 @@
+#include <Arduino.h>
+
+// --- IR Sensor Pins ---
+#define LEFT_SENSOR_PIN 32
+#define RIGHT_SENSOR_PIN 33
+
+// --- L298N Motor Driver Pins ---
+#define ENA 23  // PWM for Left Motor
+#define IN1 21  // Left Motor Direction 1
+#define IN2 18  // Left Motor Direction 2
+
+#define ENB 15  // PWM for Right Motor
+#define IN3 22  // Right Motor Direction 1
+#define IN4 5   // Right Motor Direction 2
+
+// --- Speed Settings (Half Speed) ---
+// Max PWM is usually 255, so keeping it around 100-127 is half speed.
+#define FORWARD_SPEED 100 
+#define TURN_SPEED 100    // Speed of the pushing wheel during a turn
+#define STOP_SPEED 0      // Stopping a wheel to make a sharp turn
+
+void setup() {
+  Serial.begin(115200);
+
+  // Set sensor pins as inputs
+  pinMode(LEFT_SENSOR_PIN, INPUT);
+  pinMode(RIGHT_SENSOR_PIN, INPUT);
+
+  // Set motor pins as outputs
+  pinMode(ENA, OUTPUT);
+  pinMode(IN1, OUTPUT);
+  pinMode(IN2, OUTPUT);
+  pinMode(ENB, OUTPUT);
+  pinMode(IN3, OUTPUT);
+  pinMode(IN4, OUTPUT);
+
+  // Briefly wait before starting
+  delay(2000); 
+}
+
+void loop() {
+  // Read the sensors (Usually HIGH/1 means Black Line, LOW/0 means White Background)
+  // *NOTE: If your sensors are opposite, swap the HIGH and LOW in the if statements below!
+  int leftSensor = digitalRead(LEFT_SENSOR_PIN);
+  int rightSensor = digitalRead(RIGHT_SENSOR_PIN);
+
+  // --- 4-State Steering Logic ---
+
+  if (leftSensor == LOW && rightSensor == LOW) {
+    // 1. Both on white -> Go Straight
+    setMotors(FORWARD_SPEED, FORWARD_SPEED);
+  } 
+  else if (leftSensor == HIGH && rightSensor == LOW) {
+    // 2. Left sensor hits the black line -> Turn Left
+    // Stop the left motor, run the right motor to push it left
+    setMotors(STOP_SPEED, TURN_SPEED);
+  } 
+  else if (leftSensor == LOW && rightSensor == HIGH) {
+    // 3. Right sensor hits the black line -> Turn Right
+    // Stop the right motor, run the left motor to push it right
+    setMotors(TURN_SPEED, STOP_SPEED);
+  } 
+  else if (leftSensor == HIGH && rightSensor == HIGH) {
+    // 4. Both on black line -> Stop (End of track or crossroad)
+    setMotors(STOP_SPEED, STOP_SPEED);
+  }
+}
+
+// Function to drive the L298N motors
+void setMotors(int leftSpeed, int rightSpeed) {
+  // Left Motor Forward
+  digitalWrite(IN1, HIGH);
+  digitalWrite(IN2, LOW);
+  analogWrite(ENA, leftSpeed);
+
+  // Right Motor Forward
+  digitalWrite(IN3, HIGH);
+  digitalWrite(IN4, LOW);
+  analogWrite(ENB, rightSpeed);
+}
